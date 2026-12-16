@@ -46,7 +46,7 @@ func NewOverlay(turnHotkey int, focusHotkey int, userPromptChan chan string) *Ov
 		hotkeyTurnOverlay:  turnHotkey,
 		hotkeyFocusOverlay: focusHotkey,
 		userPromptChan:     userPromptChan,
-		aiAdvice:           "AI Ready.",
+		aiAdvice:           "IA Pronta.",
 	}
 }
 

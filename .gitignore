@@ -6,3 +6,5 @@ game-helper.exe
 game-helper.exe~
 game-helper.log
 *.wav
+
+crash.log

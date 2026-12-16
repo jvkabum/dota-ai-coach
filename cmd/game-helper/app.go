@@ -262,8 +262,8 @@ func (a *App) runLiveVisionWorker(ctx context.Context, wg *sync.WaitGroup, live 
 						gs.Game.Player.Kills, gs.Game.Player.Deaths, gs.Game.Player.Assists,
 						gs.Game.Map.ClockTime/60, gs.Game.Map.ClockTime%60,
 						strings.Join(itemsList, ", "), strings.Join(abilList, ", "))
-					prompt := gsiInfo + " Analise a tela (minimapa, barra superior de vida/mana, posicionamento e heróis). " +
-						"Se houver perigo ou oportunidade clara, comece com UMA tag: [RECUAR], [GANK], [ATACAR <herói>] ou [ALIADO SOB ATAQUE]. " +
+					prompt := gsiInfo + " Analise a tela (minimapa, barra superior de vida/mana, posicionamento, ouro e heróis). " +
+						"Se houver perigo, oportunidade ou compra importante de item, comece com UMA tag: [RECUAR], [GANK], [ATACAR <herói>], [ALIADO SOB ATAQUE] ou [ITEM <nome do item e motivo>]. " +
 						"Depois resuma em 1 frase curta os heróis/itens visíveis."
 					if summary, err := live.Ask(qCtx, "", prompt); err != nil {
 						log.Printf("[GeminiLive] Ask error: %v", err)
@@ -271,7 +271,8 @@ func (a *App) runLiveVisionWorker(ctx context.Context, wg *sync.WaitGroup, live 
 						a.overlay.SetGameContext(summary)
 						_ = review.NewMatchStore("storage/matches").AppendVisualContext(matchID, heroName, summary)
 						if strings.Contains(summary, "[RECUAR]") || strings.Contains(summary, "[GANK]") ||
-							strings.Contains(summary, "[ATACAR") || strings.Contains(summary, "[ALIADO") {
+							strings.Contains(summary, "[ATACAR") || strings.Contains(summary, "[ALIADO") ||
+							strings.Contains(summary, "[ITEM") {
 							go alerts.SpeakText(summary)
 							select {
 							case a.adviceChan <- summary:

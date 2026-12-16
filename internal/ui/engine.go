@@ -19,14 +19,17 @@ func (o *Overlay) Run() {
 	go o.runKeyBoardHook(&wg, stopHookCtx)
 	defer rl.CloseWindow()
 
-	// Configure window flags: undecorated, transparent, topmost
-	rl.SetConfigFlags(rl.FlagWindowUndecorated | rl.FlagWindowTransparent | rl.FlagWindowTopmost | rl.FlagMsaa4xHint)
+	// Configure window flags: undecorated, transparent, topmost (without MSAA4x to avoid black screen on AMD)
+	rl.SetConfigFlags(rl.FlagWindowUndecorated | rl.FlagWindowTransparent | rl.FlagWindowTopmost)
 
 	scrW := int32(rl.GetScreenWidth())
 	scrH := int32(rl.GetScreenHeight())
 
 	// Initialize Raylib window
 	rl.InitWindow(scrW, scrH, "Dota AI Overlay")
+	if monH := rl.GetMonitorHeight(0); monH > 1 {
+		rl.SetWindowSize(rl.GetMonitorWidth(0), monH-1)
+	}
 	rl.SetExitKey(rl.KeyNull)
 	rl.SetWindowPosition(0, 0)
 	rl.SetTargetFPS(60)

@@ -1,1 +1,8 @@
 .env
+game-helper.exe~
+game-helper.log
+
+game-helper.exe
+game-helper.exe~
+game-helper.log
+*.wav

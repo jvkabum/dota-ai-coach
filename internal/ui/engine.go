@@ -90,6 +90,10 @@ func (o *Overlay) generateCyrillicRunes() []rune {
 	for i := rune(32); i <= 126; i++ {
 		runes = append(runes, i)
 	}
+	// Latin-1 Supplement (Portuguese accents: á, é, í, ó, ú, ã, õ, ç, etc.)
+	for i := rune(192); i <= 255; i++ {
+		runes = append(runes, i)
+	}
 	// Cyrillic (main block)
 	for i := rune(1024); i <= 1105; i++ {
 		runes = append(runes, i)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/BrightGir/game-ai-helper/assets"
 	"log"
+	"runtime/debug"
 	"sync"
 	"time"
 )
@@ -13,6 +14,11 @@ import (
 func (a *App) runPromptHandler(ctx context.Context, wg *sync.WaitGroup, silenceDuration time.Duration, requestInterval time.Duration) {
 	defer wg.Done()
 	defer close(a.promptChan)
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[Prompt Handler] PANIC RECOVERED: %v\n%s", r, debug.Stack())
+		}
+	}()
 
 	// Ticker for periodic automatic advice
 	var ticker *time.Ticker

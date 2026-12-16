@@ -13,11 +13,23 @@ import (
 	"github.com/BrightGir/game-ai-helper/internal/transport"
 	"github.com/BrightGir/game-ai-helper/internal/ui"
 	"github.com/joho/godotenv"
+	"io"
 	"log"
 	"os"
+	"runtime/debug"
 )
 
 func main() {
+	// Setup persistent file logging alongside stdout
+	if logFile, err := os.OpenFile("game-helper.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644); err == nil {
+		defer logFile.Close()
+		log.SetOutput(io.MultiWriter(os.Stdout, logFile))
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("PANIC FATAL: %v\n%s", r, debug.Stack())
+		}
+	}()
 	// Load environment variables from .env file
 	if err := godotenv.Load(); err != nil {
 		log.Println("WARN: .env not found, will use system variables")

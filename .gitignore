@@ -8,3 +8,6 @@ game-helper.log
 *.wav
 
 crash.log
+
+storage/matches/
+storage/sentence-transformers/

@@ -59,3 +59,33 @@ func TestEngine_HeroAlerts(t *testing.T) {
 		t.Fatalf("expected 2 alerts (no_tp + stash_items), got %+v", got)
 	}
 }
+
+func TestEngine_GSIExtendedAlerts(t *testing.T) {
+	engine := NewEngine()
+
+	gs := dota.GameState{
+		Map: dota.Map{
+			MatchID:              "m3",
+			GameState:            "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+			ClockTime:            1300,
+			WardPurchaseCooldown: 0,
+		},
+		Player: dota.Player{
+			Gold: 1000,
+		},
+		Hero: dota.Hero{
+			Alive:       true,
+			Name:        "npc_dota_hero_storm_spirit",
+			BuybackCost: 1500,
+		},
+		Items: map[string]dota.Item{
+			"teleport0": {Name: "item_tpscroll"},
+			"slot0":     {Name: "item_bottle", ContainsRune: "haste"},
+		},
+	}
+
+	got := engine.Evaluate(gs)
+	if len(got) != 3 {
+		t.Fatalf("expected 3 alerts (bottle_rune, no_buyback_gold, ward_stock), got %+v", got)
+	}
+}

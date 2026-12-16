@@ -143,9 +143,40 @@ func (e *Engine) Evaluate(gs dota.GameState) []Alert {
 				Message: fmt.Sprintf("[ALERTA] Você tem itens esquecidos no Stash (%s)!", gs.Hero.Name),
 			})
 		}
+
+		if runeName := bottleRune(gs.Items); runeName != "" && e.canFire("bottle_rune", clock, 30) {
+			out = append(out, Alert{
+				ID:      "bottle_rune",
+				Message: fmt.Sprintf("[ALERTA] Runa na Bottle (%s) pronta para uso!", runeName),
+			})
+		}
+
+		if clock >= 1200 && gs.Hero.BuybackCost > 0 && gs.Player.Gold < gs.Hero.BuybackCost && e.canFire("no_buyback_gold", clock, 60) {
+			missing := gs.Hero.BuybackCost - gs.Player.Gold
+			out = append(out, Alert{
+				ID:      "no_buyback_gold",
+				Message: fmt.Sprintf("[ALERTA] Sem ouro para Buyback (faltam %dg)!", missing),
+			})
+		}
+	}
+
+	if clock > 180 && gs.Map.WardPurchaseCooldown == 0 && e.canFire("ward_stock", clock, 120) {
+		out = append(out, Alert{
+			ID:      "ward_stock",
+			Message: "[ALERTA] Observer Ward disponível na loja!",
+		})
 	}
 
 	return out
+}
+
+func bottleRune(items map[string]dota.Item) string {
+	for _, item := range items {
+		if item.ContainsRune != "" && item.ContainsRune != "empty" {
+			return item.ContainsRune
+		}
+	}
+	return ""
 }
 
 func (e *Engine) canFire(id string, clock int, cooldown int) bool {

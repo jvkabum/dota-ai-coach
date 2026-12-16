@@ -12,7 +12,7 @@ func (o *Overlay) renderAdviceLayer() {
 	padding := float32(10)
 
 	titleSize := float32(16)
-	rl.DrawTextEx(o.font, "AI STRATEGIST", rl.Vector2{X: o.adviceRect.X + padding, Y: o.adviceRect.Y + padding}, titleSize, 1, rl.NewColor(0, 255, 255, 150))
+	rl.DrawTextEx(o.font, "ESTRATEGISTA IA", rl.Vector2{X: o.adviceRect.X + padding, Y: o.adviceRect.Y + padding}, titleSize, 1, rl.NewColor(0, 255, 255, 150))
 
 	textSize := int32(16)
 	textY := int32(o.adviceRect.Y + padding + titleSize + 10)
@@ -33,7 +33,7 @@ func (o *Overlay) renderInputLayer() {
 	padding := float32(10)
 
 	headerSize := float32(12)
-	rl.DrawTextEx(o.font, "YOUR PROMPT:", rl.Vector2{X: o.textBoxRect.X + padding, Y: o.textBoxRect.Y + padding}, headerSize, 1, rl.Gray)
+	rl.DrawTextEx(o.font, "SUA PERGUNTA:", rl.Vector2{X: o.textBoxRect.X + padding, Y: o.textBoxRect.Y + padding}, headerSize, 1, rl.Gray)
 
 	displayText := o.promptText
 	if o.GetActiveField() == FieldPrompt {
@@ -68,7 +68,7 @@ func (o *Overlay) renderContextLayer() {
 	padding := float32(10)
 
 	headerSize := float32(14)
-	rl.DrawTextEx(o.font, "CONTEXT:", rl.Vector2{X: o.contextRect.X + padding, Y: o.contextRect.Y + padding}, headerSize, 1, rl.SkyBlue)
+	rl.DrawTextEx(o.font, "CONTEXTO:", rl.Vector2{X: o.contextRect.X + padding, Y: o.contextRect.Y + padding}, headerSize, 1, rl.SkyBlue)
 
 	text := o.gameContext
 	if text == "" && o.GetActiveField() != FieldContext {

@@ -21,7 +21,7 @@ func TestClient_SetupSendAndListen(t *testing.T) {
 		}
 		defer conn.Close()
 
-		// 1. Expect setup message
+		// 1. Expect setup message and reply with setupComplete
 		_, setupRaw, err := conn.ReadMessage()
 		if err != nil {
 			return
@@ -29,8 +29,9 @@ func TestClient_SetupSendAndListen(t *testing.T) {
 		if !strings.Contains(string(setupRaw), "models/gemini-3-flash-live") {
 			t.Errorf("unexpected setup message: %s", setupRaw)
 		}
+		_ = conn.WriteMessage(websocket.TextMessage, []byte(`{"setupComplete":{}}`))
 
-		// 2. Expect clientContent text message
+		// 2. Expect realtimeInput text message
 		_, msgRaw, err := conn.ReadMessage()
 		if err != nil {
 			return

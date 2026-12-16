@@ -8,9 +8,8 @@ import (
 )
 
 var (
-	user32                = syscall.NewLazyDLL("user32.dll")
-	procGetForegroundWin  = user32.NewProc("GetForegroundWindow")
-	procGetWindowTextW    = user32.NewProc("GetWindowTextW")
+	procGetForegroundWin = user32.NewProc("GetForegroundWindow")
+	procGetWindowTextW   = user32.NewProc("GetWindowTextW")
 )
 
 // isDotaForeground returns true when the active foreground window is Dota 2 (or the overlay itself).

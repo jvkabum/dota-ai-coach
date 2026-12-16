@@ -50,20 +50,20 @@ func ConnectURL(ctx context.Context, wsURL, model, systemInstruction string) (*C
 		return nil, fmt.Errorf("geminilive setup: %w", err)
 	}
 
+	// Wait for setupComplete before sending any input
+	if _, _, err := conn.ReadMessage(); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("geminilive setupComplete: %w", err)
+	}
+
 	return c, nil
 }
 
 // SendText sends a user text turn to the live session.
 func (c *Client) SendText(text string) error {
 	msg := map[string]any{
-		"clientContent": map[string]any{
-			"turns": []map[string]any{
-				{
-					"role":  "user",
-					"parts": []map[string]any{{"text": text}},
-				},
-			},
-			"turnComplete": true,
+		"realtimeInput": map[string]any{
+			"text": text,
 		},
 	}
 	return c.writeJSON(msg)
@@ -73,11 +73,9 @@ func (c *Client) SendText(text string) error {
 func (c *Client) SendImageFrame(jpegBytes []byte) error {
 	msg := map[string]any{
 		"realtimeInput": map[string]any{
-			"mediaChunks": []map[string]any{
-				{
-					"mimeType": "image/jpeg",
-					"data":     base64.StdEncoding.EncodeToString(jpegBytes),
-				},
+			"video": map[string]any{
+				"mimeType": "image/jpeg",
+				"data":     base64.StdEncoding.EncodeToString(jpegBytes),
 			},
 		},
 	}

@@ -2,14 +2,18 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"image/jpeg"
 	"github.com/BrightGir/game-ai-helper/internal/ai"
+	"github.com/BrightGir/game-ai-helper/internal/ai/geminilive"
 	"github.com/BrightGir/game-ai-helper/internal/alerts"
 	"github.com/BrightGir/game-ai-helper/internal/config"
 	"github.com/BrightGir/game-ai-helper/internal/review"
 	"github.com/BrightGir/game-ai-helper/internal/state"
 	"github.com/BrightGir/game-ai-helper/internal/ui"
+	"github.com/kbinani/screenshot"
 	"log"
 	"net/http"
 	"os"
@@ -105,6 +109,16 @@ func (a *App) run() {
 	wg.Add(1)
 	go a.runAlertsWorker(ctx, &wg)
 
+	// 6. Start live screen vision worker in parallel with Gemini 4 Live
+	if apiKey := os.Getenv("API_KEY"); apiKey != "" {
+		liveAdapter, ok := a.aiProvider.(*geminilive.Adapter)
+		if !ok {
+			liveAdapter = geminilive.NewAdapter(apiKey, "gemini-4-live")
+		}
+		wg.Add(1)
+		go a.runLiveVisionWorker(ctx, &wg, liveAdapter)
+	}
+
 	// Goroutine to signal overlay to quit when the application terminates
 	go func() {
 		<-ctx.Done()
@@ -123,6 +137,7 @@ func (a *App) runAlertsWorker(ctx context.Context, wg *sync.WaitGroup) {
 	defer wg.Done()
 	engine := alerts.NewEngine()
 	tracker := review.NewTracker()
+	matchStore := review.NewMatchStore("storage/matches")
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
 
@@ -140,10 +155,55 @@ func (a *App) runAlertsWorker(ctx context.Context, wg *sync.WaitGroup) {
 				}
 			}
 			if summary, ok := tracker.Update(gs.Game); ok {
+				_ = matchStore.SaveSummary(gs.Game.Map.MatchID, gs.Game.Hero.Name, summary)
 				select {
 				case a.adviceChan <- summary:
 				default:
 				}
+			}
+		}
+	}
+}
+
+// runLiveVisionWorker periodically captures the screen and streams JPEG frames to Gemini Live.
+func (a *App) runLiveVisionWorker(ctx context.Context, wg *sync.WaitGroup, live *geminilive.Adapter) {
+	defer wg.Done()
+	ticker := time.NewTicker(1 * time.Second)
+	defer ticker.Stop()
+	frameCount := 0
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			gs := a.store.Get()
+			if gs.Game.Map.GameState != "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" {
+				continue
+			}
+			bounds := screenshot.GetDisplayBounds(0)
+			img, err := screenshot.CaptureRect(bounds)
+			if err != nil {
+				continue
+			}
+			var buf bytes.Buffer
+			if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 60}); err != nil {
+				continue
+			}
+			_ = live.SendScreenFrame(buf.Bytes())
+
+			frameCount++
+			if frameCount%20 == 0 && a.overlay != nil {
+				matchID := gs.Game.Map.MatchID
+				heroName := gs.Game.Hero.Name
+				go func() {
+					qCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+					defer cancel()
+					if summary, err := live.Ask(qCtx, "", "Resuma em 1 frase curta os heróis/itens inimigos visíveis e o que está acontecendo na tela."); err == nil && summary != "" {
+						a.overlay.SetGameContext(summary)
+						_ = review.NewMatchStore("storage/matches").AppendVisualContext(matchID, heroName, summary)
+					}
+				}()
 			}
 		}
 	}

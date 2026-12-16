@@ -53,51 +53,51 @@ func (e *Engine) Evaluate(gs dota.GameState) []Alert {
 
 	var out []Alert
 
-	// 1. Map Timers (exact second triggers with 5s dedup window)
-	if clock%60 == 45 && e.canFire("stack", clock, 10) {
+	// 1. Map Timers (3-second window so a 1s polling jitter never misses)
+	if sec := clock % 60; sec >= 45 && sec <= 48 && e.canFire("stack", clock, 15) {
 		out = append(out, Alert{
 			ID:      "stack",
-			Message: "[TIMER] Janela de Stack (:45 - :53)!",
+			Message: "[TIMER] Janela de Stack (:53-:55)! Puxe os neutros do mato",
 			Sound:   "assets/audio/stack.wav",
 		})
 	}
 
-	if clock >= 100 && clock%120 == 105 && e.canFire("power_rune", clock, 10) {
+	if rem := clock % 120; clock >= 100 && rem >= 100 && rem <= 103 && e.canFire("power_rune", clock, 15) {
 		out = append(out, Alert{
 			ID:      "power_rune",
-			Message: "[TIMER] Runa de Poder em 15s!",
+			Message: "[TIMER] Runa de Poder em 15s (Rio Top ou Bot)!",
 			Sound:   "assets/audio/power.wav",
 		})
 	}
 
-	if clock <= 600 && clock%60 == 15 && e.canFire("pull", clock, 10) {
+	if sec := clock % 60; clock <= 600 && sec >= 15 && sec <= 18 && isSupport(gs) && e.canFire("pull", clock, 15) {
 		out = append(out, Alert{
 			ID:      "pull",
-			Message: "[TIMER] Janela de Pull (:15)!",
+			Message: "[TIMER] Janela de Pull (:15)! Puxe o camp pequeno da lane",
 			Sound:   "assets/audio/pull.wav",
 		})
 	}
 
-	if clock >= 160 && clock%180 == 165 && e.canFire("bounty_rune", clock, 10) {
+	if rem := clock % 180; clock >= 160 && rem >= 160 && rem <= 163 && e.canFire("bounty_rune", clock, 15) {
 		out = append(out, Alert{
 			ID:      "bounty_rune",
-			Message: "[TIMER] Bounty Rune em 15s!",
+			Message: "[TIMER] Runa de Ouro em 15s (Mato Top e Mato Bot)!",
 			Sound:   "assets/audio/bounty.wav",
 		})
 	}
 
-	if clock >= 160 && clock%180 == 165 && e.canFire("lotus", clock, 10) {
+	if rem := clock % 180; clock >= 160 && rem >= 170 && rem <= 173 && e.canFire("lotus", clock, 15) {
 		out = append(out, Alert{
 			ID:      "lotus",
-			Message: "[TIMER] Lotus Pool em 15s!",
+			Message: "[TIMER] Lotus Pool em 15s (Safe/Offlane Top e Bot)!",
 			Sound:   "assets/audio/lotus.wav",
 		})
 	}
 
-	if clock >= 400 && clock%420 == 400 && e.canFire("wisdom_rune", clock, 10) {
+	if rem := clock % 420; clock >= 400 && rem >= 400 && rem <= 403 && e.canFire("wisdom_rune", clock, 15) {
 		out = append(out, Alert{
 			ID:      "wisdom_rune",
-			Message: "[TIMER] Runa de XP (Wisdom) em 20s!",
+			Message: "[TIMER] Runa de XP em 20s (Mato Top e Mato Bot)!",
 			Sound:   "assets/audio/exprune.wav",
 		})
 	}
@@ -120,7 +120,7 @@ func (e *Engine) Evaluate(gs dota.GameState) []Alert {
 		}
 	}
 
-	if clock == 1185 && e.canFire("tormentor", clock, 30) {
+	if clock >= 1185 && clock <= 1188 && e.canFire("tormentor", clock, 30) {
 		out = append(out, Alert{
 			ID:      "tormentor",
 			Message: "[TIMER] Tormentor nasce em 15s (20:00)!",
@@ -199,6 +199,19 @@ func hasTP(items map[string]dota.Item) bool {
 func hasStashItems(items map[string]dota.Item) bool {
 	for slot, item := range items {
 		if strings.HasPrefix(slot, "stash") && item.Name != "" && item.Name != "empty" {
+			return true
+		}
+	}
+	return false
+}
+
+func isSupport(gs dota.GameState) bool {
+	if gs.Player.WardsPurchased > 0 || gs.Player.CampStacked > 0 {
+		return true
+	}
+	for _, item := range gs.Items {
+		switch item.Name {
+		case "item_ward_observer", "item_ward_sentry", "item_ward_dispenser", "item_smoke_of_deceit", "item_blood_grenade":
 			return true
 		}
 	}

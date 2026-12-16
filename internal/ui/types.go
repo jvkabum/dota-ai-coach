@@ -57,6 +57,12 @@ func (o *Overlay) SetAiAdvice(a string) {
 	o.aiAdvice = a
 }
 
+func (o *Overlay) SetGameContext(c string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.gameContext = c
+}
+
 // ToggleVisible switches overlay visibility.
 func (o *Overlay) ToggleVisible() {
 	o.mu.Lock()

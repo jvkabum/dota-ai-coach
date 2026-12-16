@@ -72,10 +72,10 @@ func (o *Overlay) Run() {
 		rl.BeginDrawing()
 		rl.ClearBackground(rl.Blank) // Transparent background
 
-		if o.GetVisible() {
+		if o.GetVisible() && isDotaForeground() {
 			o.renderAdviceLayer()
 			o.renderInputLayer()
-			o.renderContextLayer()
+			// Context panel hidden when using live vision
 		}
 
 		rl.EndDrawing()

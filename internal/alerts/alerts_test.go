@@ -31,11 +31,11 @@ func TestEngine_MapTimers(t *testing.T) {
 		t.Fatalf("expected deduplicated empty slice, got %+v", again)
 	}
 
-	// Power rune at 105s (15s before 2:00, also coincides with :45 stack window)
-	gs.Map.ClockTime = 105
+	// Power rune at 100s (20s before 2:00, separated from :45 stack window)
+	gs.Map.ClockTime = 100
 	got = engine.Evaluate(gs)
-	if len(got) != 2 || got[0].ID != "stack" || got[1].ID != "power_rune" {
-		t.Fatalf("expected stack and power_rune alerts at 105s, got %+v", got)
+	if len(got) != 1 || got[0].ID != "power_rune" {
+		t.Fatalf("expected power_rune alert at 100s, got %+v", got)
 	}
 }
 
@@ -67,7 +67,7 @@ func TestEngine_GSIExtendedAlerts(t *testing.T) {
 		Map: dota.Map{
 			MatchID:              "m3",
 			GameState:            "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
-			ClockTime:            1300,
+			ClockTime:            1310,
 			WardPurchaseCooldown: 0,
 		},
 		Player: dota.Player{

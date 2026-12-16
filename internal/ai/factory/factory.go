@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/BrightGir/game-ai-helper/internal/ai"
 	"github.com/BrightGir/game-ai-helper/internal/ai/gemini"
+	"github.com/BrightGir/game-ai-helper/internal/ai/geminilive"
 	"github.com/BrightGir/game-ai-helper/internal/ai/openrouter"
 	"os"
 )
@@ -19,6 +20,8 @@ func CreateClient(providerName, model string, httpTimeOutSeconds int) (ai.Client
 	switch providerName {
 	case "gemini":
 		return gemini.NewClient(apiKey, model, httpTimeOutSeconds), nil
+	case "gemini-live":
+		return geminilive.NewAdapter(apiKey, model), nil
 	case "openrouter":
 		return openrouter.NewClient(apiKey, model, httpTimeOutSeconds), nil
 	default:

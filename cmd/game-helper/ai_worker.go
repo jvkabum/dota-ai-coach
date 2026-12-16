@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"github.com/BrightGir/game-ai-helper/assets"
 	"github.com/BrightGir/game-ai-helper/internal/ai"
+	"github.com/BrightGir/game-ai-helper/internal/alerts"
 	"log"
+	"strings"
 	"sync"
 	"time"
 )
@@ -92,8 +94,23 @@ func (a *App) runAdviceConsumer(wg *sync.WaitGroup) {
 			time.Now().Format("15:04:05"), advice)
 
 		// Update the overlay text for the user to see
-		a.overlay.SetAiAdvice(advice)
+		clean := sanitizeAdvice(advice)
+		a.overlay.SetAiAdvice(clean)
+		if clean != "" && !strings.HasPrefix(clean, "[") {
+			go alerts.SpeakText(clean)
+		}
 		log.Println("[ADVICE]" + loggedAdvice)
 	}
 	log.Println("[Advice Consumer] Stopped")
+}
+
+// sanitizeAdvice strips leaked internal thinking blocks (INVENTORY CHECK / ABILITIES CHECK / FINAL VERIFICATION).
+func sanitizeAdvice(s string) string {
+	if idx := strings.LastIndex(s, "FINAL VERIFICATION:"); idx != -1 {
+		rest := s[idx:]
+		if nl := strings.Index(rest, "\n\n"); nl != -1 {
+			return strings.TrimSpace(rest[nl+2:])
+		}
+	}
+	return strings.TrimSpace(s)
 }

@@ -19,6 +19,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -148,7 +149,10 @@ func (a *App) runAlertsWorker(ctx context.Context, wg *sync.WaitGroup) {
 		case <-ticker.C:
 			gs := a.store.Get()
 			for _, al := range engine.Evaluate(gs.Game) {
-				alerts.PlaySound(al.Sound)
+				if al.Sound != "" {
+					alerts.PlaySound(al.Sound)
+					continue
+				}
 				select {
 				case a.adviceChan <- al.Message:
 				default:
@@ -158,6 +162,12 @@ func (a *App) runAlertsWorker(ctx context.Context, wg *sync.WaitGroup) {
 				_ = matchStore.SaveSummary(gs.Game.Map.MatchID, gs.Game.Hero.Name, summary)
 				select {
 				case a.adviceChan <- summary:
+				default:
+				}
+				// Queue AI Post-Match Coach Review (ROSHIQ style)
+				reviewPrompt := summary + "\nDê uma revisão pós-jogo curta em português: 1) Nota de 0 a 100, 2) Principal erro a evitar, 3) Ponto positivo, 4) 1 meta para a próxima partida."
+				select {
+				case a.promptChan <- reviewPrompt:
 				default:
 				}
 			}
@@ -199,9 +209,20 @@ func (a *App) runLiveVisionWorker(ctx context.Context, wg *sync.WaitGroup, live 
 				go func() {
 					qCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 					defer cancel()
-					if summary, err := live.Ask(qCtx, "", "Resuma em 1 frase curta os heróis/itens inimigos visíveis e o que está acontecendo na tela."); err == nil && summary != "" {
+					prompt := "Analise a tela (minimapa, barra superior de vida/mana, posicionamento e heróis). " +
+						"Se houver perigo ou oportunidade clara, comece com UMA tag: [RECUAR], [GANK], [ATACAR <herói>] ou [ALIADO SOB ATAQUE]. " +
+						"Depois resuma em 1 frase curta os heróis/itens visíveis."
+					if summary, err := live.Ask(qCtx, "", prompt); err == nil && summary != "" {
 						a.overlay.SetGameContext(summary)
 						_ = review.NewMatchStore("storage/matches").AppendVisualContext(matchID, heroName, summary)
+						if strings.Contains(summary, "[RECUAR]") || strings.Contains(summary, "[GANK]") ||
+							strings.Contains(summary, "[ATACAR") || strings.Contains(summary, "[ALIADO") {
+							go alerts.SpeakText(summary)
+							select {
+							case a.adviceChan <- summary:
+							default:
+							}
+						}
 					}
 				}()
 			}

@@ -74,7 +74,9 @@ func (o *Overlay) Run() {
 
 		if o.GetVisible() && isDotaForeground() {
 			o.renderAdviceLayer()
-			o.renderInputLayer()
+			if o.GetActiveField() == FieldPrompt {
+				o.renderInputLayer()
+			}
 			// Context panel hidden when using live vision
 		}
 

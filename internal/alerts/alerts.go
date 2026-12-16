@@ -158,6 +158,16 @@ func (e *Engine) Evaluate(gs dota.GameState) []Alert {
 				Message: fmt.Sprintf("[ALERTA] Sem ouro para Buyback (faltam %dg)!", missing),
 			})
 		}
+
+		if clock >= 300 && clock <= 1200 && !isSupport(gs) {
+			expectedLH := (clock / 60) * 4
+			if gs.Player.LastHits < expectedLH && e.canFire("low_lasthits", clock, 120) {
+				out = append(out, Alert{
+					ID:      "low_lasthits",
+					Message: fmt.Sprintf("[ALERTA] Farm abaixo do ritmo (%d LH aos %dm; meta ~%d)!", gs.Player.LastHits, clock/60, expectedLH),
+				})
+			}
+		}
 	}
 
 	if clock > 180 && gs.Map.WardPurchaseCooldown == 0 && e.canFire("ward_stock", clock, 120) {

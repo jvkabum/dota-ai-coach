@@ -35,8 +35,9 @@ func ConnectURL(ctx context.Context, wsURL, model, systemInstruction string) (*C
 		"setup": map[string]any{
 			"model": fmt.Sprintf("models/%s", model),
 			"generationConfig": map[string]any{
-				"responseModalities": []string{"TEXT"},
+				"responseModalities": []string{"AUDIO"},
 			},
+			"outputAudioTranscription": map[string]any{},
 			"systemInstruction": map[string]any{
 				"parts": []map[string]any{
 					{"text": systemInstruction},
@@ -103,16 +104,24 @@ func (c *Client) Listen(ctx context.Context, onText func(string)) error {
 						Text string `json:"text"`
 					} `json:"parts"`
 				} `json:"modelTurn"`
+				OutputTranscription *struct {
+					Text string `json:"text"`
+				} `json:"outputTranscription"`
 			} `json:"serverContent"`
 		}
 
 		if err := json.Unmarshal(data, &resp); err != nil {
 			continue
 		}
-		if resp.ServerContent != nil && resp.ServerContent.ModelTurn != nil {
-			for _, p := range resp.ServerContent.ModelTurn.Parts {
-				if p.Text != "" && onText != nil {
-					onText(p.Text)
+		if resp.ServerContent != nil {
+			if resp.ServerContent.OutputTranscription != nil && resp.ServerContent.OutputTranscription.Text != "" && onText != nil {
+				onText(resp.ServerContent.OutputTranscription.Text)
+			}
+			if resp.ServerContent.ModelTurn != nil {
+				for _, p := range resp.ServerContent.ModelTurn.Parts {
+					if p.Text != "" && onText != nil {
+						onText(p.Text)
+					}
 				}
 			}
 		}

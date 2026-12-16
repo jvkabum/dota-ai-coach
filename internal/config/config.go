@@ -10,6 +10,7 @@ import (
 type Config struct {
 	Provider               string  `json:"provider"`                 // AI Provider: "gemini" or "openrouter"
 	Model                  string  `json:"model"`                    // AI Model (e.g., "gemini-2.5-pro")
+	Language               string  `json:"language"`                 // Response language: "pt-br" or "en"
 	SystemPrompt           string  `json:"system_prompt"`            // System prompt for AI
 	RequestIntervalSeconds int     `json:"request_interval_seconds"` // Interval for automatic requests
 	SilenceDurationSeconds int     `json:"silence_duration_seconds"` // Pause after user actions before auto prompts

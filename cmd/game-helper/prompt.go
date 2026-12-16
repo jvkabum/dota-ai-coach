@@ -84,8 +84,12 @@ func (a *App) runPromptHandler(ctx context.Context, wg *sync.WaitGroup, silenceD
 				continue
 			}
 
-			// Build the default tactical advice prompt
-			fullPrompt, err := a.buildPrompt(ctx, assets.AutoUserQuestion)
+			// Build the default tactical advice prompt in the configured language
+			autoQuestion := assets.AutoUserQuestion
+			if a.cfg != nil && a.cfg.Language == "pt-br" {
+				autoQuestion = "Qual é o conselho tático mais importante para os próximos 30 segundos?"
+			}
+			fullPrompt, err := a.buildPrompt(ctx, autoQuestion)
 			if err != nil {
 				log.Printf("[Prompt Handler] failed to build prompt: %v", err)
 				continue

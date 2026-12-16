@@ -19,6 +19,8 @@ const (
 type Overlay struct {
 	hotkeyTurnOverlay  int
 	hotkeyFocusOverlay int
+	OnRoshan           func()
+	OnMute             func()
 	aiAdvice           string
 	promptText         string
 	visible            bool

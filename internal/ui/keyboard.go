@@ -34,6 +34,14 @@ func (o *Overlay) runKeyBoardHook(wg *sync.WaitGroup, stopCtx context.Context) {
 			if event.VKCode == types.VKCode(o.hotkeyFocusOverlay) && event.Message == MessageKeyDown {
 				o.handleFocusHotkey()
 			}
+			// F7 (0x76 = 118): Roshan timer
+			if event.VKCode == 118 && event.Message == MessageKeyDown && o.OnRoshan != nil {
+				go o.OnRoshan()
+			}
+			// F8 (0x77 = 119): Mute/Unmute audio
+			if event.VKCode == 119 && event.Message == MessageKeyDown && o.OnMute != nil {
+				go o.OnMute()
+			}
 		}
 	}
 }

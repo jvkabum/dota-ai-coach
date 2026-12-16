@@ -85,6 +85,11 @@ func (c *Client) SendImageFrame(jpegBytes []byte) error {
 
 // Listen reads server responses and forwards text parts to onText until the connection closes.
 func (c *Client) Listen(ctx context.Context, onText func(string)) error {
+	return c.ListenWithAudio(ctx, onText, nil)
+}
+
+// ListenWithAudio reads server responses and forwards text and raw PCM audio chunks.
+func (c *Client) ListenWithAudio(ctx context.Context, onText func(string), onAudio func([]byte)) error {
 	for {
 		select {
 		case <-ctx.Done():
@@ -101,7 +106,10 @@ func (c *Client) Listen(ctx context.Context, onText func(string)) error {
 			ServerContent *struct {
 				ModelTurn *struct {
 					Parts []struct {
-						Text string `json:"text"`
+						Text       string `json:"text"`
+						InlineData *struct {
+							Data string `json:"data"`
+						} `json:"inlineData"`
 					} `json:"parts"`
 				} `json:"modelTurn"`
 				OutputTranscription *struct {
@@ -121,6 +129,11 @@ func (c *Client) Listen(ctx context.Context, onText func(string)) error {
 				for _, p := range resp.ServerContent.ModelTurn.Parts {
 					if p.Text != "" && onText != nil {
 						onText(p.Text)
+					}
+					if p.InlineData != nil && p.InlineData.Data != "" && onAudio != nil {
+						if pcm, err := base64.StdEncoding.DecodeString(p.InlineData.Data); err == nil {
+							onAudio(pcm)
+						}
 					}
 				}
 			}

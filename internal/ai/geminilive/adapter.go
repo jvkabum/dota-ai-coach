@@ -9,11 +9,19 @@ import (
 
 // Adapter wraps a Gemini Live WebSocket session to implement the ai.Client interface.
 type Adapter struct {
-	apiKey string
-	model  string
-	mu     sync.Mutex
-	client *Client
-	respCh chan string
+	apiKey  string
+	model   string
+	mu      sync.Mutex
+	client  *Client
+	respCh  chan string
+	onAudio func([]byte)
+}
+
+// SetAudioHandler registers a callback for native PCM 24kHz audio chunks from Gemini Live.
+func (a *Adapter) SetAudioHandler(fn func([]byte)) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.onAudio = fn
 }
 
 // NewAdapter creates a new Gemini Live ai.Client adapter.
@@ -54,12 +62,12 @@ func (a *Adapter) Ask(ctx context.Context, systemPrompt, userPrompt string) (str
 		}
 		a.client = c
 		go func() {
-			_ = c.Listen(context.Background(), func(txt string) {
+			_ = c.ListenWithAudio(context.Background(), func(txt string) {
 				select {
 				case a.respCh <- txt:
 				default:
 				}
-			})
+			}, a.onAudio)
 			a.mu.Lock()
 			if a.client == c {
 				a.client = nil

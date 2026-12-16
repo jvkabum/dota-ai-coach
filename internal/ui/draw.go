@@ -4,20 +4,75 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
 
-// renderAdviceLayer draws the top panel with the AI advice.
+// renderAdviceLayer draws the top panel with the AI advice, dynamically sized to its content.
 func (o *Overlay) renderAdviceLayer() {
-	rl.DrawRectangleRounded(o.adviceRect, 0.06, 8, rl.NewColor(12, 16, 24, 235))
-	rl.DrawRectangleRoundedLinesEx(o.adviceRect, 0.06, 8, 2, rl.NewColor(212, 175, 55, 220))
-
 	padding := float32(12)
-
 	titleSize := float32(15)
-	rl.DrawTextEx(o.font, "ESTRATEGISTA IA  [F9/F10]", rl.Vector2{X: o.adviceRect.X + padding, Y: o.adviceRect.Y + padding}, titleSize, 1, rl.NewColor(212, 175, 55, 240))
-
 	textSize := int32(17)
-	textY := int32(o.adviceRect.Y + padding + titleSize + 10)
+	maxWidth := int32(o.adviceRect.Width - padding*2)
 
-	o.drawWrappedText(o.aiAdvice, int32(o.adviceRect.X+padding), textY, int32(o.adviceRect.Width-padding*2), textSize, rl.NewColor(240, 244, 248, 255))
+	textH := o.measureWrappedTextHeight(o.aiAdvice, maxWidth, textSize)
+	dynamicH := padding + titleSize + 10 + float32(textH) + padding
+	if dynamicH < 64 {
+		dynamicH = 64
+	}
+	if dynamicH > o.adviceRect.Height {
+		dynamicH = o.adviceRect.Height
+	}
+
+	rect := rl.Rectangle{
+		X:      o.adviceRect.X,
+		Y:      o.adviceRect.Y,
+		Width:  o.adviceRect.Width,
+		Height: dynamicH,
+	}
+
+	rl.DrawRectangleRounded(rect, 0.06, 8, rl.NewColor(12, 16, 24, 235))
+	rl.DrawRectangleRoundedLinesEx(rect, 0.06, 8, 2, rl.NewColor(212, 175, 55, 220))
+
+	rl.DrawTextEx(o.font, "ESTRATEGISTA IA  [F9/F10]", rl.Vector2{X: rect.X + padding, Y: rect.Y + padding}, titleSize, 1, rl.NewColor(212, 175, 55, 240))
+
+	textY := int32(rect.Y + padding + titleSize + 10)
+	o.drawWrappedText(o.aiAdvice, int32(rect.X+padding), textY, maxWidth, textSize, rl.NewColor(240, 244, 248, 255))
+}
+
+func (o *Overlay) measureWrappedTextHeight(text string, maxWidth, fontSize int32) int32 {
+	if text == "" {
+		return fontSize + 6
+	}
+	lines := int32(1)
+	spaceW := rl.MeasureTextEx(o.font, " ", float32(fontSize), 1).X
+	lineW := float32(0)
+	word := ""
+	flushWord := func(w string) {
+		if w == "" {
+			return
+		}
+		ww := rl.MeasureTextEx(o.font, w, float32(fontSize), 1).X
+		if lineW > 0 && lineW+spaceW+ww > float32(maxWidth) {
+			lines++
+			lineW = ww
+		} else if lineW > 0 {
+			lineW += spaceW + ww
+		} else {
+			lineW = ww
+		}
+	}
+	for _, r := range text {
+		if r == '\n' {
+			flushWord(word)
+			word = ""
+			lines++
+			lineW = 0
+		} else if r == ' ' {
+			flushWord(word)
+			word = ""
+		} else {
+			word += string(r)
+		}
+	}
+	flushWord(word)
+	return lines * (fontSize + 6)
 }
 
 // renderInputLayer draws the bottom panel for question input.

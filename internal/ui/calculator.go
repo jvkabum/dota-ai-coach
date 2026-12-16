@@ -21,10 +21,10 @@ func (o *Overlay) calculateLayout() {
 		o.totalHeight = 300
 	}
 
-	leftX := float32(20)
+	leftX := screenWidth - o.totalWidth - 20
 
-	// Center vertically
-	leftStartY := (screenHeight - o.totalHeight) / 2
+	// Top-right corner
+	leftStartY := float32(12)
 
 	gap := float32(10)
 

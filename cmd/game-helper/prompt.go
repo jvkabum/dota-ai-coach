@@ -87,7 +87,7 @@ func (a *App) runPromptHandler(ctx context.Context, wg *sync.WaitGroup, silenceD
 			// Build the default tactical advice prompt in the configured language
 			autoQuestion := assets.AutoUserQuestion
 			if a.cfg != nil && a.cfg.Language == "pt-br" {
-				autoQuestion = "Qual é o conselho tático mais importante para os próximos 30 segundos?"
+				autoQuestion = "Qual é o conselho tático mais importante para os próximos 30 segundos? (Responda OBRIGATORIAMENTE em Português do Brasil)"
 			}
 			fullPrompt, err := a.buildPrompt(ctx, autoQuestion)
 			if err != nil {

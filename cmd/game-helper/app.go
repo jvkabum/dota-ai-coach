@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image/jpeg"
 	"github.com/BrightGir/game-ai-helper/internal/ai"
 	"github.com/BrightGir/game-ai-helper/internal/ai/geminilive"
@@ -116,6 +117,7 @@ func (a *App) run() {
 		if !ok {
 			liveAdapter = geminilive.NewAdapter(apiKey, "gemini-4-live")
 		}
+		liveAdapter.SetAudioHandler(alerts.PlayPCM24k)
 		wg.Add(1)
 		go a.runLiveVisionWorker(ctx, &wg, liveAdapter)
 	}
@@ -136,9 +138,24 @@ func (a *App) run() {
 // runAlertsWorker evaluates deterministic map timers and hero alerts every second.
 func (a *App) runAlertsWorker(ctx context.Context, wg *sync.WaitGroup) {
 	defer wg.Done()
+	defer func() { _ = recover() }()
 	engine := alerts.NewEngine()
 	tracker := review.NewTracker()
 	matchStore := review.NewMatchStore("storage/matches")
+	if a.overlay != nil {
+		a.overlay.OnRoshan = func() {
+			clock := a.store.Get().Game.Map.ClockTime
+			engine.StartRoshanTimer(clock)
+			alerts.PlaySound("assets/audio/roshan.wav")
+			select {
+			case a.adviceChan <- "[TIMER] Roshan marcado! Respawn entre 8m e 11m.":
+			default:
+			}
+		}
+		a.overlay.OnMute = func() {
+			alerts.ToggleMute()
+		}
+	}
 	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
 
@@ -188,10 +205,14 @@ func (a *App) runLiveVisionWorker(ctx context.Context, wg *sync.WaitGroup, live 
 			return
 		case <-ticker.C:
 			gs := a.store.Get()
-			if gs.Game.Map.GameState != "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" {
+			state := gs.Game.Map.GameState
+			if (state != "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" && state != "DOTA_GAMERULES_STATE_HERO_SELECTION") || !ui.IsDotaForeground() {
 				continue
 			}
-			bounds := screenshot.GetDisplayBounds(0)
+			bounds, ok := ui.ForegroundRect()
+			if !ok {
+				bounds = screenshot.GetDisplayBounds(0)
+			}
 			img, err := screenshot.CaptureRect(bounds)
 			if err != nil {
 				continue
@@ -200,19 +221,53 @@ func (a *App) runLiveVisionWorker(ctx context.Context, wg *sync.WaitGroup, live 
 			if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 60}); err != nil {
 				continue
 			}
-			_ = live.SendScreenFrame(buf.Bytes())
+			if err := live.SendScreenFrame(buf.Bytes()); err != nil {
+				log.Printf("[GeminiLive] SendScreenFrame error: %v", err)
+			}
 
 			frameCount++
-			if frameCount%20 == 0 && a.overlay != nil {
+			if state == "DOTA_GAMERULES_STATE_HERO_SELECTION" && frameCount%10 == 0 && a.overlay != nil {
+				go func() {
+					qCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+					defer cancel()
+					draftPrompt := "Você está vendo a tela de Draft do Dota 2. Quais são os 2 melhores counter-picks ou sinergias para pegar agora? Responda em 1 frase curta em português."
+					if tip, err := live.Ask(qCtx, "", draftPrompt); err == nil && tip != "" {
+						select {
+						case a.adviceChan <- "[DRAFT] " + tip:
+						default:
+						}
+					}
+				}()
+				continue
+			}
+			if state == "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" && frameCount%20 == 0 && a.overlay != nil {
 				matchID := gs.Game.Map.MatchID
 				heroName := gs.Game.Hero.Name
 				go func() {
 					qCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 					defer cancel()
-					prompt := "Analise a tela (minimapa, barra superior de vida/mana, posicionamento e heróis). " +
+					var itemsList, abilList []string
+					for _, it := range gs.Game.Items {
+						if it.Name != "" && it.Name != "empty" {
+							itemsList = append(itemsList, it.Name)
+						}
+					}
+					for _, ab := range gs.Game.Abilities {
+						if ab.Name != "" && ab.Level > 0 {
+							abilList = append(abilList, fmt.Sprintf("%s(Lvl%d,CD:%ds)", ab.Name, ab.Level, ab.Cooldown))
+						}
+					}
+					gsiInfo := fmt.Sprintf("Meu herói: %s (Lvl %d) | Ouro: %dg | K/D/A: %d/%d/%d | Tempo: %02d:%02d | Itens: [%s] | Habilidades: [%s].",
+						gs.Game.Hero.Name, gs.Game.Hero.Level, gs.Game.Player.Gold,
+						gs.Game.Player.Kills, gs.Game.Player.Deaths, gs.Game.Player.Assists,
+						gs.Game.Map.ClockTime/60, gs.Game.Map.ClockTime%60,
+						strings.Join(itemsList, ", "), strings.Join(abilList, ", "))
+					prompt := gsiInfo + " Analise a tela (minimapa, barra superior de vida/mana, posicionamento e heróis). " +
 						"Se houver perigo ou oportunidade clara, comece com UMA tag: [RECUAR], [GANK], [ATACAR <herói>] ou [ALIADO SOB ATAQUE]. " +
 						"Depois resuma em 1 frase curta os heróis/itens visíveis."
-					if summary, err := live.Ask(qCtx, "", prompt); err == nil && summary != "" {
+					if summary, err := live.Ask(qCtx, "", prompt); err != nil {
+						log.Printf("[GeminiLive] Ask error: %v", err)
+					} else if summary != "" {
 						a.overlay.SetGameContext(summary)
 						_ = review.NewMatchStore("storage/matches").AppendVisualContext(matchID, heroName, summary)
 						if strings.Contains(summary, "[RECUAR]") || strings.Contains(summary, "[GANK]") ||

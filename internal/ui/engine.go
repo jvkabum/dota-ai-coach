@@ -72,7 +72,7 @@ func (o *Overlay) Run() {
 		rl.BeginDrawing()
 		rl.ClearBackground(rl.Blank) // Transparent background
 
-		if o.GetVisible() && isDotaForeground() {
+		if o.GetVisible() && IsDotaForeground() {
 			o.renderAdviceLayer()
 			if o.GetActiveField() == FieldPrompt {
 				o.renderInputLayer()

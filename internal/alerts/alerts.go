@@ -168,6 +168,13 @@ func (e *Engine) Evaluate(gs dota.GameState) []Alert {
 				})
 			}
 		}
+
+		if clock > 300 && gs.Player.Gold >= 2200 && e.canFire("high_gold", clock, 90) {
+			out = append(out, Alert{
+				ID:      "high_gold",
+				Message: fmt.Sprintf("[OURO] Você está com %dg acumulado — compre seu próximo item!", gs.Player.Gold),
+			})
+		}
 	}
 
 	if clock > 180 && gs.Map.WardPurchaseCooldown == 0 && e.canFire("ward_stock", clock, 120) {

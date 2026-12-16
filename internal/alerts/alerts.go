@@ -70,14 +70,6 @@ func (e *Engine) Evaluate(gs dota.GameState) []Alert {
 		})
 	}
 
-	if sec := clock % 60; clock <= 600 && sec >= 15 && sec <= 18 && isSupport(gs) && e.canFire("pull", clock, 15) {
-		out = append(out, Alert{
-			ID:      "pull",
-			Message: "[TIMER] Janela de Pull (:15)! Puxe o camp pequeno da lane",
-			Sound:   "assets/audio/pull.wav",
-		})
-	}
-
 	if rem := clock % 180; clock >= 160 && rem >= 160 && rem <= 163 && e.canFire("bounty_rune", clock, 15) {
 		out = append(out, Alert{
 			ID:      "bounty_rune",

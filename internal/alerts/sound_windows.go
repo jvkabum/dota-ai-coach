@@ -35,8 +35,27 @@ var (
 const (
 	sndAsync    = 0x0001
 	sndMemory   = 0x0004
+	sndNoStop   = 0x0010
 	sndFilename = 0x00020000
+	sndSync     = 0x0000
 )
+
+var audioQueue = make(chan func(), 16)
+
+func init() {
+	go func() {
+		for fn := range audioQueue {
+			fn()
+		}
+	}()
+}
+
+func enqueueAudio(fn func()) {
+	select {
+	case audioQueue <- fn:
+	default:
+	}
+}
 
 // PlayPCM24k plays raw 16-bit 24kHz mono PCM audio from Gemini Live API.
 func PlayPCM24k(pcm []byte) {
@@ -58,7 +77,9 @@ func PlayPCM24k(pcm []byte) {
 	copy(wav[36:40], "data")
 	putLE32(wav[40:44], uint32(len(pcm)))
 	copy(wav[44:], pcm)
-	playSoundW.Call(uintptr(unsafe.Pointer(&wav[0])), 0, sndAsync|sndMemory)
+	enqueueAudio(func() {
+		playSoundW.Call(uintptr(unsafe.Pointer(&wav[0])), 0, sndSync|sndMemory)
+	})
 }
 
 func putLE16(b []byte, v uint16) { b[0] = byte(v); b[1] = byte(v >> 8) }
@@ -88,7 +109,9 @@ func playRaw(path string) {
 	if err != nil {
 		return
 	}
-	playSoundW.Call(uintptr(unsafe.Pointer(ptr)), 0, sndAsync|sndFilename)
+	enqueueAudio(func() {
+		playSoundW.Call(uintptr(unsafe.Pointer(ptr)), 0, sndSync|sndFilename)
+	})
 }
 
 // SpeakText speaks a short Portuguese alert asynchronously using Edge TTS neural voice (fallback to Windows SAPI).

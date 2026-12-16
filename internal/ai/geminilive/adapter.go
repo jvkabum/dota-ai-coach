@@ -14,6 +14,7 @@ type Adapter struct {
 	mu      sync.Mutex
 	client  *Client
 	respCh  chan string
+	audioCh chan []byte
 	onAudio func([]byte)
 }
 
@@ -27,9 +28,10 @@ func (a *Adapter) SetAudioHandler(fn func([]byte)) {
 // NewAdapter creates a new Gemini Live ai.Client adapter.
 func NewAdapter(apiKey, model string) *Adapter {
 	return &Adapter{
-		apiKey: apiKey,
-		model:  model,
-		respCh: make(chan string, 16),
+		apiKey:  apiKey,
+		model:   model,
+		respCh:  make(chan string, 16),
+		audioCh: make(chan []byte, 64),
 	}
 }
 
@@ -67,7 +69,12 @@ func (a *Adapter) Ask(ctx context.Context, systemPrompt, userPrompt string) (str
 				case a.respCh <- txt:
 				default:
 				}
-			}, a.onAudio)
+			}, func(pcm []byte) {
+				select {
+				case a.audioCh <- pcm:
+				default:
+				}
+			})
 			a.mu.Lock()
 			if a.client == c {
 				a.client = nil
@@ -80,6 +87,9 @@ func (a *Adapter) Ask(ctx context.Context, systemPrompt, userPrompt string) (str
 	for len(a.respCh) > 0 {
 		<-a.respCh
 	}
+	for len(a.audioCh) > 0 {
+		<-a.audioCh
+	}
 
 	if err := a.client.SendText(prompt); err != nil {
 		_ = a.client.Close()
@@ -88,12 +98,20 @@ func (a *Adapter) Ask(ctx context.Context, systemPrompt, userPrompt string) (str
 	}
 
 	var sb strings.Builder
+	var audioBuf []byte
 	idle := time.NewTimer(1500 * time.Millisecond)
 	defer idle.Stop()
+
+	flushAudio := func() {
+		if len(audioBuf) > 0 && a.onAudio != nil {
+			go a.onAudio(audioBuf)
+		}
+	}
 
 	for {
 		select {
 		case <-ctx.Done():
+			flushAudio()
 			return sb.String(), ctx.Err()
 		case chunk := <-a.respCh:
 			sb.WriteString(chunk)
@@ -104,7 +122,17 @@ func (a *Adapter) Ask(ctx context.Context, systemPrompt, userPrompt string) (str
 				}
 			}
 			idle.Reset(600 * time.Millisecond)
+		case pcm := <-a.audioCh:
+			audioBuf = append(audioBuf, pcm...)
+			if !idle.Stop() {
+				select {
+				case <-idle.C:
+				default:
+				}
+			}
+			idle.Reset(600 * time.Millisecond)
 		case <-idle.C:
+			flushAudio()
 			if sb.Len() > 0 {
 				return strings.TrimSpace(sb.String()), nil
 			}

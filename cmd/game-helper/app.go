@@ -206,7 +206,7 @@ func (a *App) runLiveVisionWorker(ctx context.Context, wg *sync.WaitGroup, live 
 		case <-ticker.C:
 			gs := a.store.Get()
 			state := gs.Game.Map.GameState
-			if (state != "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" && state != "DOTA_GAMERULES_STATE_HERO_SELECTION") || !ui.IsDotaForeground() {
+			if (state != "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" && state != "DOTA_GAMERULES_STATE_HERO_SELECTION" && state != "DOTA_GAMERULES_STATE_STRATEGY_TIME") || !ui.IsDotaForeground() {
 				continue
 			}
 			bounds, ok := ui.ForegroundRect()
@@ -225,12 +225,17 @@ func (a *App) runLiveVisionWorker(ctx context.Context, wg *sync.WaitGroup, live 
 				log.Printf("[GeminiLive] SendScreenFrame error: %v", err)
 			}
 
+			teamSide := "Radiant (Esquerda) | Inimigo: Dire (Direita)"
+			if gs.Game.Player.TeamName == "dire" {
+				teamSide = "Dire (Direita) | Inimigo: Radiant (Esquerda)"
+			}
+
 			frameCount++
 			if state == "DOTA_GAMERULES_STATE_HERO_SELECTION" && frameCount%10 == 0 && a.overlay != nil {
 				go func() {
 					qCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 					defer cancel()
-					draftPrompt := "Você está vendo a tela de Draft do Dota 2. Quais são os 2 melhores counter-picks ou sinergias para pegar agora? Responda em 1 frase curta em português."
+					draftPrompt := fmt.Sprintf("Meu time: %s. Você está vendo a tela de Draft do Dota 2. Quais são os 2 melhores counter-picks contra o time inimigo ou sinergias com meu time? Responda em 1 frase curta em português.", teamSide)
 					if tip, err := live.Ask(qCtx, "", draftPrompt); err == nil && tip != "" {
 						select {
 						case a.adviceChan <- "[DRAFT] " + tip:
@@ -240,7 +245,21 @@ func (a *App) runLiveVisionWorker(ctx context.Context, wg *sync.WaitGroup, live 
 				}()
 				continue
 			}
-			if state == "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" && frameCount%20 == 0 && a.overlay != nil {
+			if state == "DOTA_GAMERULES_STATE_STRATEGY_TIME" && frameCount%10 == 0 && a.overlay != nil {
+				go func() {
+					qCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+					defer cancel()
+					stratPrompt := fmt.Sprintf("Meu time: %s | Meu herói: %s. Estamos no Tempo de Estratégia (600g). Quais itens iniciais comprar agora contra o time inimigo? Responda em 1 frase curta em português.", teamSide, gs.Game.Hero.Name)
+					if tip, err := live.Ask(qCtx, "", stratPrompt); err == nil && tip != "" {
+						select {
+						case a.adviceChan <- "[INÍCIO] " + tip:
+						default:
+						}
+					}
+				}()
+				continue
+			}
+			if state == "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" && frameCount%8 == 0 && a.overlay != nil {
 				matchID := gs.Game.Map.MatchID
 				heroName := gs.Game.Hero.Name
 				go func() {
@@ -257,8 +276,8 @@ func (a *App) runLiveVisionWorker(ctx context.Context, wg *sync.WaitGroup, live 
 							abilList = append(abilList, fmt.Sprintf("%s(Lvl%d,CD:%ds)", ab.Name, ab.Level, ab.Cooldown))
 						}
 					}
-					gsiInfo := fmt.Sprintf("Meu herói: %s (Lvl %d) | Ouro: %dg | K/D/A: %d/%d/%d | Tempo: %02d:%02d | Itens: [%s] | Habilidades: [%s].",
-						gs.Game.Hero.Name, gs.Game.Hero.Level, gs.Game.Player.Gold,
+					gsiInfo := fmt.Sprintf("Meu time: %s | Meu herói: %s (Lvl %d) | Ouro: %dg | K/D/A: %d/%d/%d | Tempo: %02d:%02d | Itens: [%s] | Habilidades: [%s].",
+						teamSide, gs.Game.Hero.Name, gs.Game.Hero.Level, gs.Game.Player.Gold,
 						gs.Game.Player.Kills, gs.Game.Player.Deaths, gs.Game.Player.Assists,
 						gs.Game.Map.ClockTime/60, gs.Game.Map.ClockTime%60,
 						strings.Join(itemsList, ", "), strings.Join(abilList, ", "))

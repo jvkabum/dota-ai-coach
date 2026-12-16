@@ -1,0 +1,175 @@
+package alerts
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/BrightGir/game-ai-helper/internal/dota"
+)
+
+// Alert represents a deterministic in-game reminder or warning.
+type Alert struct {
+	ID      string
+	Message string
+	Sound   string
+}
+
+// Engine evaluates Dota 2 GSI state and emits rate-limited alerts.
+type Engine struct {
+	lastMatchID   string
+	lastFired     map[string]int
+	roshanKilledAt int // -1 when inactive
+}
+
+// NewEngine creates a new alert evaluation engine.
+func NewEngine() *Engine {
+	return &Engine{
+		lastFired:      make(map[string]int),
+		roshanKilledAt: -1,
+	}
+}
+
+// StartRoshanTimer records when Roshan was killed to track its 8-11 min respawn window.
+func (e *Engine) StartRoshanTimer(clockTime int) {
+	e.roshanKilledAt = clockTime
+}
+
+// Evaluate inspects the current GameState and returns any newly triggered alerts.
+func (e *Engine) Evaluate(gs dota.GameState) []Alert {
+	if gs.Map.MatchID != "" && gs.Map.MatchID != e.lastMatchID {
+		e.lastMatchID = gs.Map.MatchID
+		e.lastFired = make(map[string]int)
+		e.roshanKilledAt = -1
+	}
+
+	if gs.Map.GameState != "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS" {
+		return nil
+	}
+
+	clock := gs.Map.ClockTime
+	if clock < 0 {
+		return nil
+	}
+
+	var out []Alert
+
+	// 1. Map Timers (exact second triggers with 5s dedup window)
+	if clock%60 == 45 && e.canFire("stack", clock, 10) {
+		out = append(out, Alert{
+			ID:      "stack",
+			Message: "[TIMER] Janela de Stack (:45 - :53)!",
+			Sound:   "assets/audio/stack.wav",
+		})
+	}
+
+	if clock >= 100 && clock%120 == 105 && e.canFire("power_rune", clock, 10) {
+		out = append(out, Alert{
+			ID:      "power_rune",
+			Message: "[TIMER] Runa de Poder em 15s!",
+			Sound:   "assets/audio/power.wav",
+		})
+	}
+
+	if clock <= 600 && clock%60 == 15 && e.canFire("pull", clock, 10) {
+		out = append(out, Alert{
+			ID:      "pull",
+			Message: "[TIMER] Janela de Pull (:15)!",
+			Sound:   "assets/audio/pull.wav",
+		})
+	}
+
+	if clock >= 160 && clock%180 == 165 && e.canFire("bounty_rune", clock, 10) {
+		out = append(out, Alert{
+			ID:      "bounty_rune",
+			Message: "[TIMER] Bounty Rune em 15s!",
+			Sound:   "assets/audio/bounty.wav",
+		})
+	}
+
+	if clock >= 160 && clock%180 == 165 && e.canFire("lotus", clock, 10) {
+		out = append(out, Alert{
+			ID:      "lotus",
+			Message: "[TIMER] Lotus Pool em 15s!",
+			Sound:   "assets/audio/lotus.wav",
+		})
+	}
+
+	if clock >= 400 && clock%420 == 400 && e.canFire("wisdom_rune", clock, 10) {
+		out = append(out, Alert{
+			ID:      "wisdom_rune",
+			Message: "[TIMER] Runa de XP (Wisdom) em 20s!",
+			Sound:   "assets/audio/exprune.wav",
+		})
+	}
+
+	if e.roshanKilledAt >= 0 {
+		elapsed := clock - e.roshanKilledAt
+		if elapsed == 480 && e.canFire("roshan_min", clock, 30) {
+			out = append(out, Alert{
+				ID:      "roshan_min",
+				Message: "[TIMER] Roshan pode nascer a partir de agora (8m)!",
+				Sound:   "assets/audio/roshan.wav",
+			})
+		} else if elapsed >= 660 && e.canFire("roshan_max", clock, 30) {
+			out = append(out, Alert{
+				ID:      "roshan_max",
+				Message: "[TIMER] Roshan 100% vivo (11m)!",
+				Sound:   "assets/audio/roshan.wav",
+			})
+			e.roshanKilledAt = -1
+		}
+	}
+
+	if clock == 1185 && e.canFire("tormentor", clock, 30) {
+		out = append(out, Alert{
+			ID:      "tormentor",
+			Message: "[TIMER] Tormentor nasce em 15s (20:00)!",
+			Sound:   "assets/audio/tormentor.wav",
+		})
+	}
+
+	// 2. Hero Alerts (45s cooldown)
+	if gs.Hero.Alive && clock > 60 {
+		if !hasTP(gs.Items) && e.canFire("no_tp", clock, 45) {
+			out = append(out, Alert{
+				ID:      "no_tp",
+				Message: "[ALERTA] Você está sem Town Portal Scroll (TP)!",
+			})
+		}
+
+		if hasStashItems(gs.Items) && e.canFire("stash_items", clock, 45) {
+			out = append(out, Alert{
+				ID:      "stash_items",
+				Message: fmt.Sprintf("[ALERTA] Você tem itens esquecidos no Stash (%s)!", gs.Hero.Name),
+			})
+		}
+	}
+
+	return out
+}
+
+func (e *Engine) canFire(id string, clock int, cooldown int) bool {
+	if last, ok := e.lastFired[id]; ok && (clock-last) < cooldown {
+		return false
+	}
+	e.lastFired[id] = clock
+	return true
+}
+
+func hasTP(items map[string]dota.Item) bool {
+	for _, item := range items {
+		if item.Name == "item_tpscroll" || item.Name == "item_travel_boots" || item.Name == "item_travel_boots_2" {
+			return true
+		}
+	}
+	return false
+}
+
+func hasStashItems(items map[string]dota.Item) bool {
+	for slot, item := range items {
+		if strings.HasPrefix(slot, "stash") && item.Name != "" && item.Name != "empty" {
+			return true
+		}
+	}
+	return false
+}

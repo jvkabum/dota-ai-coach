@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"github.com/BrightGir/game-ai-helper/internal/ai"
+	"github.com/BrightGir/game-ai-helper/internal/alerts"
 	"github.com/BrightGir/game-ai-helper/internal/config"
+	"github.com/BrightGir/game-ai-helper/internal/review"
 	"github.com/BrightGir/game-ai-helper/internal/state"
 	"github.com/BrightGir/game-ai-helper/internal/ui"
 	"log"
@@ -99,6 +101,10 @@ func (a *App) run() {
 	wg.Add(1)
 	go a.runServer(ctx, &wg)
 
+	// 5. Start deterministic alerts worker (map timers & hero reminders)
+	wg.Add(1)
+	go a.runAlertsWorker(ctx, &wg)
+
 	// Goroutine to signal overlay to quit when the application terminates
 	go func() {
 		<-ctx.Done()
@@ -110,4 +116,35 @@ func (a *App) run() {
 
 	// Start the main overlay rendering cycle (blocking call)
 	a.overlay.Run()
+}
+
+// runAlertsWorker evaluates deterministic map timers and hero alerts every second.
+func (a *App) runAlertsWorker(ctx context.Context, wg *sync.WaitGroup) {
+	defer wg.Done()
+	engine := alerts.NewEngine()
+	tracker := review.NewTracker()
+	ticker := time.NewTicker(1 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			gs := a.store.Get()
+			for _, al := range engine.Evaluate(gs.Game) {
+				alerts.PlaySound(al.Sound)
+				select {
+				case a.adviceChan <- al.Message:
+				default:
+				}
+			}
+			if summary, ok := tracker.Update(gs.Game); ok {
+				select {
+				case a.adviceChan <- summary:
+				default:
+				}
+			}
+		}
+	}
 }

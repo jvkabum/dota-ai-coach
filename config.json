@@ -1,7 +1,7 @@
 {
   "local_gsi_port": 6000,
-  "provider": "openrouter",
-  "model": "openai/gpt-4o-mini",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
   "request_interval_seconds": 60,
   "silence_duration_seconds": 60,
   "hotkey_turn_overlay": 120, 

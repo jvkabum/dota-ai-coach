@@ -27,6 +27,7 @@ func (o *Overlay) Run() {
 
 	// Initialize Raylib window
 	rl.InitWindow(scrW, scrH, "Dota AI Overlay")
+	rl.SetExitKey(rl.KeyNull)
 	rl.SetWindowPosition(0, 0)
 	rl.SetTargetFPS(60)
 

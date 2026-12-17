@@ -57,7 +57,7 @@ func (a *Adapter) Ask(ctx context.Context, systemPrompt, userPrompt string) (str
 
 	if a.client == nil {
 		dialCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		c, err := Connect(dialCtx, a.apiKey, a.model, "Você é um coach especialista em Dota 2. Responda de forma direta e tática em português.")
+		c, err := Connect(dialCtx, a.apiKey, a.model, "Você é um coach especialista em Dota 2. REGRA ABSOLUTA: Responda e fale APENAS em Português do Brasil (pt-BR). Nunca fale em inglês.")
 		cancel()
 		if err != nil {
 			return "", err

@@ -281,12 +281,17 @@ func (a *App) runLiveVisionWorker(ctx context.Context, wg *sync.WaitGroup, live 
 						gs.Game.Player.Kills, gs.Game.Player.Deaths, gs.Game.Player.Assists,
 						gs.Game.Map.ClockTime/60, gs.Game.Map.ClockTime%60,
 						strings.Join(itemsList, ", "), strings.Join(abilList, ", "))
-					prompt := gsiInfo + " Analise a tela (minimapa, barra superior de vida/mana, posicionamento, ouro e heróis). " +
-						"Se houver perigo, oportunidade ou compra importante de item, comece com UMA tag: [RECUAR], [GANK], [ATACAR <herói>], [ALIADO SOB ATAQUE] ou [ITEM <nome do item e motivo>]. " +
-						"Depois resuma em 1 frase curta os heróis/itens visíveis."
-					if summary, err := live.Ask(qCtx, "", prompt); err != nil {
+					ragPrompt := gsiInfo + " Você é um coach Immortal de Dota 2. Analise a tela (minimapa, vida/mana, posicionamento, ouro). " +
+						"REGRA: Só fale se houver algo REALMENTE importante agora. Se não houver perigo nem oportunidade clara, responda APENAS: OK. " +
+						"Caso contrário, comece com UMA tag: [RECUAR], [GANK], [ATACAR <herói>], [ALIADO SOB ATAQUE] ou [ITEM <nome>] e explique em 1 frase curta e direta."
+					if a.promptBuilder != nil {
+						if built, err := a.promptBuilder.Build(qCtx, ragPrompt); err == nil && built != "" {
+							ragPrompt = built + "\n\nResponda OBRIGATORIAMENTE em Português do Brasil (ou apenas OK)."
+						}
+					}
+					if summary, err := live.Ask(qCtx, "", ragPrompt); err != nil {
 						log.Printf("[GeminiLive] Ask error: %v", err)
-					} else if summary != "" {
+					} else if summary != "" && strings.TrimSpace(strings.ToUpper(summary)) != "OK" {
 						a.overlay.SetGameContext(summary)
 						_ = review.NewMatchStore("storage/matches").AppendVisualContext(matchID, heroName, summary)
 						if strings.Contains(summary, "[RECUAR]") || strings.Contains(summary, "[GANK]") ||
